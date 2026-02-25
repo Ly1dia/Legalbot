@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LegalTimer — 律师计费时间追踪</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══════════════ NAVBAR ═══════════════ -->
+  <nav class="navbar">
+    <div class="nav-brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">LegalTimer</span>
+        <span class="brand-sub">律师计费时间追踪</span>
+      </div>
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-view="timer" onclick="showView('timer')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        计时
+      </button>
+      <button class="nav-tab" data-view="reports" onclick="showView('reports')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        报表
+      </button>
+      <button class="nav-tab" data-view="settings" onclick="showView('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/><path d="M12 2v2M12 20v2M2 12H4M20 12h2"/></svg>
+        设置
+      </button>
+    </div>
+  </nav>
+
+  <!-- ═══════════════ VIEW: TIMER ═══════════════ -->
+  <div id="view-timer" class="view active">
+    <div class="view-inner timer-view-inner">
+
+      <!-- Timer Card -->
+      <div class="card timer-card">
+        <div class="timer-selectors">
+          <div class="form-group">
+            <label for="timer-client">客户</label>
+            <select id="timer-client" onchange="onClientChange('timer')">
+              <option value="">— 选择客户 —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="timer-matter">案号</label>
+            <select id="timer-matter">
+              <option value="">— 选择案号 —</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="timer-task">任务描述 <span class="hint">（Tab 自动补全）</span></label>
+          <div class="ac-wrap">
+            <input type="text" id="timer-task" placeholder="例：起草答辩状、出席听证会…"
+              autocomplete="off"
+              oninput="onTaskInput('timer-task','timer-matter','ac-timer')"
+              onkeydown="onTaskKeydown(event,'ac-timer','timer-task')"
+              onblur="scheduleHideAC('ac-timer')" />
+            <div id="ac-timer" class="ac-list hidden"></div>
+          </div>
+        </div>
+        <div class="timer-display-row">
+          <div id="timer-display" class="timer-display">00:00:00</div>
+          <div class="timer-btns">
+            <button id="timer-main-btn" class="btn btn-start btn-lg" onclick="toggleTimer()">开始计时</button>
+            <button class="btn btn-ghost" onclick="openManualEntry()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              手动录入
+            </button>
+          </div>
+        </div>
+        <div id="timer-running-banner" class="timer-running-banner hidden">
+          <span class="pulse-dot"></span>
+          <span id="timer-running-label">正在计时…</span>
+        </div>
+      </div>
+
+      <!-- Today's Records -->
+      <div class="today-section">
+        <div class="today-header">
+          <h2>今日记录</h2>
+          <div class="today-summary">
+            <span class="today-stat"><span id="today-hours">0.0</span> 小时</span>
+            <span class="today-stat-sep">·</span>
+            <span class="today-stat"><span id="today-amount">¥0</span></span>
+          </div>
+        </div>
+        <div id="today-list" class="entry-list">
+          <div class="empty-state">
+            <div class="empty-icon">⏰</div>
+            <div class="empty-text">今日暂无记录</div>
+            <div class="empty-sub">开始计时或点击「手动录入」</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════ VIEW: REPORTS ═══════════════ -->
+  <div id="view-reports" class="view">
+    <div class="view-inner">
+      <div class="page-header">
+        <h1>时间报表</h1>
+        <div class="export-btns">
+          <button class="btn btn-outline-sm" onclick="exportCSV()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            导出 CSV
+          </button>
+          <button class="btn btn-outline-sm" onclick="exportExcel()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            导出 Excel
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="card filters-card">
+        <div class="filters-grid">
+          <div class="form-group">
+            <label>开始日期</label>
+            <input type="date" id="filter-start" />
+          </div>
+          <div class="form-group">
+            <label>结束日期</label>
+            <input type="date" id="filter-end" />
+          </div>
+          <div class="form-group">
+            <label>客户</label>
+            <select id="filter-client" onchange="onFilterClientChange()">
+              <option value="">所有客户</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>案号</label>
+            <select id="filter-matter">
+              <option value="">所有案号</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button class="btn btn-primary" onclick="applyFilters()">查询</button>
+            <button class="btn btn-ghost" onclick="resetFilters()">重置</button>
+          </div>
+        </div>
+        <div class="quick-dates">
+          <button class="qdate-btn" onclick="setQuickDate('today')">今天</button>
+          <button class="qdate-btn" onclick="setQuickDate('week')">本周</button>
+          <button class="qdate-btn" onclick="setQuickDate('month')">本月</button>
+          <button class="qdate-btn" onclick="setQuickDate('lastMonth')">上月</button>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="report-stats">
+        <div class="stat-box">
+          <div class="stat-label">总小时数</div>
+          <div class="stat-val" id="rpt-hours">0.0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">可计费金额</div>
+          <div class="stat-val" id="rpt-amount">¥0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">涉及案件</div>
+          <div class="stat-val" id="rpt-matters">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">记录条数</div>
+          <div class="stat-val" id="rpt-entries">0</div>
+        </div>
+      </div>
+
+      <!-- Report Content -->
+      <div id="report-content" class="report-content">
+        <div class="empty-state">
+          <div class="empty-icon">📊</div>
+          <div class="empty-text">请选择筛选条件后点击「查询」</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ VIEW: SETTINGS ═══════════════ -->
+  <div id="view-settings" class="view">
+    <div class="view-inner">
+      <div class="page-header"><h1>设置</h1></div>
+      <div class="settings-tabs">
+        <button class="stab active" onclick="showStab('clients',this)">客户管理</button>
+        <button class="stab" onclick="showStab('matters',this)">案号管理</button>
+      </div>
+
+      <!-- Clients Panel -->
+      <div id="stab-clients" class="stab-panel active">
+        <div class="panel-header">
+          <h2>客户列表</h2>
+          <button class="btn btn-primary" onclick="openClientModal()">+ 新增客户</button>
+        </div>
+        <div id="clients-list" class="entity-list"></div>
+      </div>
+
+      <!-- Matters Panel -->
+      <div id="stab-matters" class="stab-panel">
+        <div class="panel-header">
+          <h2>案号列表</h2>
+          <div class="panel-header-right">
+            <select id="matters-filter-client" onchange="renderMatters()">
+              <option value="">所有客户</option>
+            </select>
+            <button class="btn btn-primary" onclick="openMatterModal()">+ 新增案号</button>
+          </div>
+        </div>
+        <div id="matters-list" class="entity-list"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ═══════════════ MODALS ═══════════════ -->
+
+<!-- Manual Entry Modal -->
+<div id="modal-manual" class="modal-backdrop hidden" onclick="backdropClose(event,'modal-manual')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>手动录入时间</h2>
+      <button class="modal-x" onclick="closeModal('modal-manual')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="manual-tabs">
+        <button class="mtab active" onclick="switchMtab('range',this)">开始 / 结束时间</button>
+        <button class="mtab" onclick="switchMtab('dur',this)">直接输入时长</button>
+      </div>
+
+      <!-- Range panel -->
+      <div id="mpanel-range" class="mpanel active">
+        <div class="form-row2">
+          <div class="form-group">
+            <label>客户 <em>*</em></label>
+            <select id="mr-client" onchange="onClientChange('mr')">
+              <option value="">— 选择客户 —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>案号 <em>*</em></label>
+            <select id="mr-matter"><option value="">— 选择案号 —</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>任务描述</label>
+          <div class="ac-wrap">
+            <input type="text" id="mr-task" placeholder="任务描述" autocomplete="off"
+              oninput="onTaskInput('mr-task','mr-matter','ac-mr')"
+              onkeydown="onTaskKeydown(event,'ac-mr','mr-task')"
+              onblur="scheduleHideAC('ac-mr')" />
+            <div id="ac-mr" class="ac-list hidden"></div>
+          </div>
+        </div>
+        <div class="form-row2">
+          <div class="form-group">
+            <label>开始时间 <em>*</em></label>
+            <input type="datetime-local" id="mr-start" />
+          </div>
+          <div class="form-group">
+            <label>结束时间 <em>*</em></label>
+            <input type="datetime-local" id="mr-end" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea id="mr-notes" rows="2" placeholder="可选"></textarea>
+        </div>
+      </div>
+
+      <!-- Duration panel -->
+      <div id="mpanel-dur" class="mpanel hidden">
+        <div class="form-row2">
+          <div class="form-group">
+            <label>客户 <em>*</em></label>
+            <select id="md-client" onchange="onClientChange('md')">
+              <option value="">— 选择客户 —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>案号 <em>*</em></label>
+            <select id="md-matter"><option value="">— 选择案号 —</option></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>任务描述</label>
+          <div class="ac-wrap">
+            <input type="text" id="md-task" placeholder="任务描述" autocomplete="off"
+              oninput="onTaskInput('md-task','md-matter','ac-md')"
+              onkeydown="onTaskKeydown(event,'ac-md','md-task')"
+              onblur="scheduleHideAC('ac-md')" />
+            <div id="ac-md" class="ac-list hidden"></div>
+          </div>
+        </div>
+        <div class="form-row2">
+          <div class="form-group">
+            <label>日期 <em>*</em></label>
+            <input type="date" id="md-date" />
+          </div>
+          <div class="form-group">
+            <label>时长（小时）<em>*</em></label>
+            <input type="number" id="md-duration" placeholder="例：1.5" step="0.1" min="0.1" max="24" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>备注</label>
+          <textarea id="md-notes" rows="2" placeholder="可选"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-manual')">取消</button>
+      <button class="btn btn-primary" onclick="saveManualEntry()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Entry Modal -->
+<div id="modal-edit" class="modal-backdrop hidden" onclick="backdropClose(event,'modal-edit')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>编辑记录</h2>
+      <button class="modal-x" onclick="closeModal('modal-edit')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id" />
+      <div class="form-row2">
+        <div class="form-group">
+          <label>客户</label>
+          <select id="edit-client" onchange="onClientChange('edit')">
+            <option value="">— 选择客户 —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>案号</label>
+          <select id="edit-matter"><option value="">— 选择案号 —</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>任务描述</label>
+        <input type="text" id="edit-task" />
+      </div>
+      <div class="form-row2">
+        <div class="form-group">
+          <label>开始时间</label>
+          <input type="datetime-local" id="edit-start" oninput="recalcEditDuration()" />
+        </div>
+        <div class="form-group">
+          <label>结束时间</label>
+          <input type="datetime-local" id="edit-end" oninput="recalcEditDuration()" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>计费时长（小时，0.1单位）</label>
+        <input type="number" id="edit-duration" step="0.1" min="0.1" />
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <textarea id="edit-notes" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit')">取消</button>
+      <button class="btn btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Client Modal -->
+<div id="modal-client" class="modal-backdrop hidden" onclick="backdropClose(event,'modal-client')">
+  <div class="modal modal-sm">
+    <div class="modal-head">
+      <h2 id="client-modal-title">新增客户</h2>
+      <button class="modal-x" onclick="closeModal('modal-client')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="client-id" />
+      <div class="form-group">
+        <label>客户名称 <em>*</em></label>
+        <input type="text" id="client-name" placeholder="例：腾讯科技有限公司" />
+      </div>
+      <div class="form-group">
+        <label>计费费率（元 / 小时）</label>
+        <input type="number" id="client-rate" placeholder="例：3000" min="0" step="100" />
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <textarea id="client-notes" rows="2" placeholder="可选"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-client')">取消</button>
+      <button class="btn btn-primary" onclick="saveClient()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Matter Modal -->
+<div id="modal-matter" class="modal-backdrop hidden" onclick="backdropClose(event,'modal-matter')">
+  <div class="modal modal-sm">
+    <div class="modal-head">
+      <h2 id="matter-modal-title">新增案号</h2>
+      <button class="modal-x" onclick="closeModal('modal-matter')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="matter-id" />
+      <div class="form-group">
+        <label>客户 <em>*</em></label>
+        <select id="matter-client"><option value="">— 选择客户 —</option></select>
+      </div>
+      <div class="form-group">
+        <label>案号 <em>*</em></label>
+        <input type="text" id="matter-caseno" placeholder="例：2024-TX-001" />
+      </div>
+      <div class="form-group">
+        <label>案件描述</label>
+        <input type="text" id="matter-desc" placeholder="例：商标侵权纠纷" />
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <textarea id="matter-notes" rows="2" placeholder="可选"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-matter')">取消</button>
+      <button class="btn btn-primary" onclick="saveMatter()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="modal-confirm" class="modal-backdrop hidden">
+  <div class="modal modal-xs">
+    <div class="modal-head">
+      <h2>确认操作</h2>
+    </div>
+    <div class="modal-body">
+      <p id="confirm-msg">确定要执行此操作吗？</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">取消</button>
+      <button class="btn btn-danger" id="confirm-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden">
+  <span id="toast-msg"></span>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
