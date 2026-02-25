@@ -15,8 +15,7 @@
     <div class="nav-brand">
       <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-        <path d="M2 17l10 5 10-5"/>
-        <path d="M2 12l10 5 10-5"/>
+        <path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
       </svg>
       <div class="brand-text">
         <span class="brand-name">LegalTimer</span>
@@ -25,16 +24,16 @@
     </div>
     <div class="nav-tabs">
       <button class="nav-tab active" data-view="timer" onclick="showView('timer')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        计时
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>计时
+      </button>
+      <button class="nav-tab" data-view="calendar" onclick="showView('calendar')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>日历
       </button>
       <button class="nav-tab" data-view="reports" onclick="showView('reports')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-        报表
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>报表
       </button>
       <button class="nav-tab" data-view="settings" onclick="showView('settings')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/><path d="M12 2v2M12 20v2M2 12H4M20 12h2"/></svg>
-        设置
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>设置
       </button>
     </div>
   </nav>
@@ -47,16 +46,22 @@
       <div class="card timer-card">
         <div class="timer-selectors">
           <div class="form-group">
-            <label for="timer-client">客户</label>
-            <select id="timer-client" onchange="onClientChange('timer')">
-              <option value="">— 选择客户 —</option>
-            </select>
+            <label>客户 <span class="hint">（可选，可直接新建）</span></label>
+            <div class="combo" id="combo-tc">
+              <input type="text" class="combo-txt" placeholder="选择或新建客户…" autocomplete="off">
+              <span class="combo-chevron">▾</span>
+              <input type="hidden" class="combo-hid">
+              <div class="combo-dd hidden"></div>
+            </div>
           </div>
           <div class="form-group">
-            <label for="timer-matter">案号</label>
-            <select id="timer-matter">
-              <option value="">— 选择案号 —</option>
-            </select>
+            <label>案号 <span class="hint">（可选，可直接新建）</span></label>
+            <div class="combo" id="combo-tm">
+              <input type="text" class="combo-txt" placeholder="选择或新建案号…" autocomplete="off">
+              <span class="combo-chevron">▾</span>
+              <input type="hidden" class="combo-hid">
+              <div class="combo-dd hidden"></div>
+            </div>
           </div>
         </div>
         <div class="form-group">
@@ -64,7 +69,7 @@
           <div class="ac-wrap">
             <input type="text" id="timer-task" placeholder="例：起草答辩状、出席听证会…"
               autocomplete="off"
-              oninput="onTaskInput('timer-task','timer-matter','ac-timer')"
+              oninput="onTimerTaskInput(this)"
               onkeydown="onTaskKeydown(event,'ac-timer','timer-task')"
               onblur="scheduleHideAC('ac-timer')" />
             <div id="ac-timer" class="ac-list hidden"></div>
@@ -100,11 +105,55 @@
           <div class="empty-state">
             <div class="empty-icon">⏰</div>
             <div class="empty-text">今日暂无记录</div>
-            <div class="empty-sub">开始计时或点击「手动录入」</div>
+            <div class="empty-sub">点击「开始计时」或「手动录入」</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ VIEW: CALENDAR ═══════════════ -->
+  <div id="view-calendar" class="view">
+    <div class="view-inner cal-view-inner">
+      <div class="cal-toolbar">
+        <div class="cal-nav">
+          <button class="btn btn-ghost" onclick="calPrev()">‹ 上周</button>
+          <span id="cal-title" class="cal-title">加载中…</span>
+          <button class="btn btn-ghost" onclick="calNext()">下周 ›</button>
+          <button class="btn btn-outline-sm" onclick="calGoToday()">今天</button>
+        </div>
+        <button class="btn btn-primary" onclick="openManualEntry()">＋ 添加记录</button>
+      </div>
+
+      <div class="cal-container">
+        <!-- Sticky header row -->
+        <div class="cal-head">
+          <div class="cal-gutter-hd"></div>
+          <div class="cal-day-hd" id="cal-hd-0"></div>
+          <div class="cal-day-hd" id="cal-hd-1"></div>
+          <div class="cal-day-hd" id="cal-hd-2"></div>
+          <div class="cal-day-hd" id="cal-hd-3"></div>
+          <div class="cal-day-hd" id="cal-hd-4"></div>
+          <div class="cal-day-hd" id="cal-hd-5"></div>
+          <div class="cal-day-hd" id="cal-hd-6"></div>
+        </div>
+        <!-- Scrollable body -->
+        <div class="cal-scroll" id="cal-scroll">
+          <div class="cal-body">
+            <div class="cal-gutter" id="cal-gutter"></div>
+            <div class="cal-col" id="cal-col-0"></div>
+            <div class="cal-col" id="cal-col-1"></div>
+            <div class="cal-col" id="cal-col-2"></div>
+            <div class="cal-col" id="cal-col-3"></div>
+            <div class="cal-col" id="cal-col-4"></div>
+            <div class="cal-col" id="cal-col-5"></div>
+            <div class="cal-col" id="cal-col-6"></div>
           </div>
         </div>
       </div>
 
+      <!-- Calendar legend -->
+      <div id="cal-legend" class="cal-legend"></div>
     </div>
   </div>
 
@@ -125,7 +174,6 @@
         </div>
       </div>
 
-      <!-- Filters -->
       <div class="card filters-card">
         <div class="filters-grid">
           <div class="form-group">
@@ -161,32 +209,15 @@
         </div>
       </div>
 
-      <!-- Summary Stats -->
       <div class="report-stats">
-        <div class="stat-box">
-          <div class="stat-label">总小时数</div>
-          <div class="stat-val" id="rpt-hours">0.0</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">可计费金额</div>
-          <div class="stat-val" id="rpt-amount">¥0</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">涉及案件</div>
-          <div class="stat-val" id="rpt-matters">0</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">记录条数</div>
-          <div class="stat-val" id="rpt-entries">0</div>
-        </div>
+        <div class="stat-box"><div class="stat-label">总小时数</div><div class="stat-val" id="rpt-hours">0.0</div></div>
+        <div class="stat-box"><div class="stat-label">可计费金额</div><div class="stat-val" id="rpt-amount">¥0</div></div>
+        <div class="stat-box"><div class="stat-label">涉及案件</div><div class="stat-val" id="rpt-matters">0</div></div>
+        <div class="stat-box"><div class="stat-label">记录条数</div><div class="stat-val" id="rpt-entries">0</div></div>
       </div>
 
-      <!-- Report Content -->
       <div id="report-content" class="report-content">
-        <div class="empty-state">
-          <div class="empty-icon">📊</div>
-          <div class="empty-text">请选择筛选条件后点击「查询」</div>
-        </div>
+        <div class="empty-state"><div class="empty-icon">📊</div><div class="empty-text">请选择筛选条件后点击「查询」</div></div>
       </div>
     </div>
   </div>
@@ -199,8 +230,6 @@
         <button class="stab active" onclick="showStab('clients',this)">客户管理</button>
         <button class="stab" onclick="showStab('matters',this)">案号管理</button>
       </div>
-
-      <!-- Clients Panel -->
       <div id="stab-clients" class="stab-panel active">
         <div class="panel-header">
           <h2>客户列表</h2>
@@ -208,8 +237,6 @@
         </div>
         <div id="clients-list" class="entity-list"></div>
       </div>
-
-      <!-- Matters Panel -->
       <div id="stab-matters" class="stab-panel">
         <div class="panel-header">
           <h2>案号列表</h2>
@@ -246,21 +273,29 @@
       <div id="mpanel-range" class="mpanel active">
         <div class="form-row2">
           <div class="form-group">
-            <label>客户 <em>*</em></label>
-            <select id="mr-client" onchange="onClientChange('mr')">
-              <option value="">— 选择客户 —</option>
-            </select>
+            <label>客户 <span class="hint">（可选）</span></label>
+            <div class="combo" id="combo-mrc">
+              <input type="text" class="combo-txt" placeholder="选择或新建客户…" autocomplete="off">
+              <span class="combo-chevron">▾</span>
+              <input type="hidden" class="combo-hid">
+              <div class="combo-dd hidden"></div>
+            </div>
           </div>
           <div class="form-group">
-            <label>案号 <em>*</em></label>
-            <select id="mr-matter"><option value="">— 选择案号 —</option></select>
+            <label>案号 <span class="hint">（可选）</span></label>
+            <div class="combo" id="combo-mrm">
+              <input type="text" class="combo-txt" placeholder="选择或新建案号…" autocomplete="off">
+              <span class="combo-chevron">▾</span>
+              <input type="hidden" class="combo-hid">
+              <div class="combo-dd hidden"></div>
+            </div>
           </div>
         </div>
         <div class="form-group">
           <label>任务描述</label>
           <div class="ac-wrap">
             <input type="text" id="mr-task" placeholder="任务描述" autocomplete="off"
-              oninput="onTaskInput('mr-task','mr-matter','ac-mr')"
+              oninput="onMrTaskInput(this)"
               onkeydown="onTaskKeydown(event,'ac-mr','mr-task')"
               onblur="scheduleHideAC('ac-mr')" />
             <div id="ac-mr" class="ac-list hidden"></div>
@@ -286,21 +321,29 @@
       <div id="mpanel-dur" class="mpanel hidden">
         <div class="form-row2">
           <div class="form-group">
-            <label>客户 <em>*</em></label>
-            <select id="md-client" onchange="onClientChange('md')">
-              <option value="">— 选择客户 —</option>
-            </select>
+            <label>客户 <span class="hint">（可选）</span></label>
+            <div class="combo" id="combo-mdc">
+              <input type="text" class="combo-txt" placeholder="选择或新建客户…" autocomplete="off">
+              <span class="combo-chevron">▾</span>
+              <input type="hidden" class="combo-hid">
+              <div class="combo-dd hidden"></div>
+            </div>
           </div>
           <div class="form-group">
-            <label>案号 <em>*</em></label>
-            <select id="md-matter"><option value="">— 选择案号 —</option></select>
+            <label>案号 <span class="hint">（可选）</span></label>
+            <div class="combo" id="combo-mdm">
+              <input type="text" class="combo-txt" placeholder="选择或新建案号…" autocomplete="off">
+              <span class="combo-chevron">▾</span>
+              <input type="hidden" class="combo-hid">
+              <div class="combo-dd hidden"></div>
+            </div>
           </div>
         </div>
         <div class="form-group">
           <label>任务描述</label>
           <div class="ac-wrap">
             <input type="text" id="md-task" placeholder="任务描述" autocomplete="off"
-              oninput="onTaskInput('md-task','md-matter','ac-md')"
+              oninput="onMdTaskInput(this)"
               onkeydown="onTaskKeydown(event,'ac-md','md-task')"
               onblur="scheduleHideAC('ac-md')" />
             <div id="ac-md" class="ac-list hidden"></div>
@@ -341,13 +384,21 @@
       <div class="form-row2">
         <div class="form-group">
           <label>客户</label>
-          <select id="edit-client" onchange="onClientChange('edit')">
-            <option value="">— 选择客户 —</option>
-          </select>
+          <div class="combo" id="combo-ec">
+            <input type="text" class="combo-txt" placeholder="选择或新建客户…" autocomplete="off">
+            <span class="combo-chevron">▾</span>
+            <input type="hidden" class="combo-hid">
+            <div class="combo-dd hidden"></div>
+          </div>
         </div>
         <div class="form-group">
           <label>案号</label>
-          <select id="edit-matter"><option value="">— 选择案号 —</option></select>
+          <div class="combo" id="combo-em">
+            <input type="text" class="combo-txt" placeholder="选择或新建案号…" autocomplete="off">
+            <span class="combo-chevron">▾</span>
+            <input type="hidden" class="combo-hid">
+            <div class="combo-dd hidden"></div>
+          </div>
         </div>
       </div>
       <div class="form-group">
@@ -419,8 +470,13 @@
     <div class="modal-body">
       <input type="hidden" id="matter-id" />
       <div class="form-group">
-        <label>客户 <em>*</em></label>
-        <select id="matter-client"><option value="">— 选择客户 —</option></select>
+        <label>客户 <span class="hint">（可选）</span></label>
+        <div class="combo" id="combo-mc">
+          <input type="text" class="combo-txt" placeholder="选择或新建客户…" autocomplete="off">
+          <span class="combo-chevron">▾</span>
+          <input type="hidden" class="combo-hid">
+          <div class="combo-dd hidden"></div>
+        </div>
       </div>
       <div class="form-group">
         <label>案号 <em>*</em></label>
@@ -445,12 +501,8 @@
 <!-- Confirm Modal -->
 <div id="modal-confirm" class="modal-backdrop hidden">
   <div class="modal modal-xs">
-    <div class="modal-head">
-      <h2>确认操作</h2>
-    </div>
-    <div class="modal-body">
-      <p id="confirm-msg">确定要执行此操作吗？</p>
-    </div>
+    <div class="modal-head"><h2>确认操作</h2></div>
+    <div class="modal-body"><p id="confirm-msg">确定要执行此操作吗？</p></div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">取消</button>
       <button class="btn btn-danger" id="confirm-ok">确定</button>
@@ -459,9 +511,7 @@
 </div>
 
 <!-- Toast -->
-<div id="toast" class="toast hidden">
-  <span id="toast-msg"></span>
-</div>
+<div id="toast" class="toast hidden"><span id="toast-msg"></span></div>
 
 <script src="app.js"></script>
 </body>
